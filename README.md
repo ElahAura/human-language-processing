@@ -177,7 +177,8 @@ The interpolated language-model workflow requires the companion environment beca
 From the human-language-processing repository root:
 
 ```bash
-../statistical-language-model/.venv/bin/python scripts/build_interpolated_provo_model.py
+cd ../statistical-language-model
+.venv/bin/python ../human-language-processing/scripts/build_interpolated_provo_model.py
 ```
 
 ### R environment
