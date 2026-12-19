@@ -1,0 +1,36 @@
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# R session files
+.Rhistory
+.RData
+.Rproj.user/
+
+# Raw source datasets
+/data/raw/
+
+# Generated and processed datasets
+/data/processed/
+
+# Local analytical database
+/database/*.db
+/database/*.sqlite
+/database/*.sqlite3
+
+# Generated analysis outputs and model objects
+/reports/results/*
+/reports/figures/*
+*.rds
+
+# Logs and temporary process files
+*.log
+*.pid
+*.tmp
+
+# Operating system files
+.DS_Store
+Thumbs.db
