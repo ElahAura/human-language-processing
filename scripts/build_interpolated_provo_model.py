@@ -123,6 +123,17 @@ def load_tokenized_documents(load_corpus, tokenize, path: Path) -> tuple[list[st
     return raw_documents, documents
 
 
+def interpolation_components(p1, p2, p3, count2, count3):
+    """Use the next shorter distribution only when a history is absent.
+
+    A known history with an unseen continuation must keep its MLE zero.
+    Keep raw values separately for the unsmoothed baselines.
+    """
+    bigram = p2 if count2 else p1
+    trigram = p3 if count3 else bigram
+    return bigram, trigram
+
+
 def build_probability_components(
     documents: list[list[str]],
     vocabulary: dict[str, int],
@@ -140,6 +151,8 @@ def build_probability_components(
     p1_values: list[float] = []
     p2_values: list[float] = []
     p3_values: list[float] = []
+    mix2_values: list[float] = []
+    mix3_values: list[float] = []
     oov_target_flags: list[bool] = []
     lexical_target_flags: list[bool] = []
 
@@ -172,6 +185,11 @@ def build_probability_components(
             p1_values.append(p1)
             p2_values.append(p2)
             p3_values.append(p3)
+            mix2, mix3 = interpolation_components(
+                p1, p2, p3, denominator2, denominator3
+            )
+            mix2_values.append(mix2)
+            mix3_values.append(mix3)
             is_lexical = j < len(mapped)
             lexical_target_flags.append(is_lexical)
             oov_target_flags.append(
@@ -182,6 +200,8 @@ def build_probability_components(
         "p1": np.asarray(p1_values, dtype=np.float64),
         "p2": np.asarray(p2_values, dtype=np.float64),
         "p3": np.asarray(p3_values, dtype=np.float64),
+        "mix2": np.asarray(mix2_values, dtype=np.float64),
+        "mix3": np.asarray(mix3_values, dtype=np.float64),
         "oov_target": np.asarray(oov_target_flags, dtype=bool),
         "lexical_target": np.asarray(lexical_target_flags, dtype=bool),
         "event_count": len(p1_values),
@@ -238,8 +258,8 @@ def generate_fine_weights(best: tuple[int, int, int]) -> list[tuple[int, int, in
 
 def tune_weights(validation_components: dict) -> tuple[tuple[float, float, float], list[dict]]:
     p1 = validation_components["p1"]
-    p2 = validation_components["p2"]
-    p3 = validation_components["p3"]
+    p2 = validation_components["mix2"]
+    p3 = validation_components["mix3"]
 
     candidates: dict[tuple[int, int, int], str] = {}
     for weights in generate_coarse_weights():
@@ -296,7 +316,11 @@ def evaluation_rows(split_name: str, components: dict, weights: tuple[float, flo
         "Unigram_MLE": p1,
         "Bigram_MLE": p2,
         "Trigram_MLE": p3,
-        "Interpolated_Trigram": weights[0] * p1 + weights[1] * p2 + weights[2] * p3,
+        "Interpolated_Trigram": (
+            weights[0] * p1
+            + weights[1] * components["mix2"]
+            + weights[2] * components["mix3"]
+        ),
     }
 
     rows = []
@@ -468,7 +492,8 @@ def main() -> None:
             p2 = ngram_counts[2][history1 + (target,)] / denom2 if denom2 else 0.0
             denom3 = context_counts[3].get(history2, 0)
             p3 = ngram_counts[3][history2 + (target,)] / denom3 if denom3 else 0.0
-            p_interp = w1 * p1 + w2 * p2 + w3 * p3
+            mix2, mix3 = interpolation_components(p1, p2, p3, denom2, denom3)
+            p_interp = w1 * p1 + w2 * mix2 + w3 * mix3
 
             require(p_interp > 0.0 and math.isfinite(p_interp),
                     f"Non-positive interpolated probability at Text {text_id}, token {index + 1}.")
@@ -604,7 +629,12 @@ def main() -> None:
 
     metadata = {
         "created_utc": datetime.now(timezone.utc).isoformat(),
-        "method": "Linear interpolation of unigram, bigram and trigram MLE probabilities",
+        "method": "Linear interpolation with fallback for absent histories",
+        "missing_history_policy": (
+            "Use the bigram distribution if a trigram history is missing, "
+            "then the unigram distribution if the bigram history is also missing. "
+            "Raw MLE baseline columns are unchanged."
+        ),
         "weights": {
             "lambda_unigram": w1,
             "lambda_bigram": w2,

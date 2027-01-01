@@ -1,45 +1,32 @@
-# Predictability and eye movements in the Provo Corpus
+# Normalised language-model score · sensitivity analysis
 
-If two words are equally predictable in a human completion task, does a language model still tell us anything about how long readers look at them?
+This branch changes how the original interpolation handles missing histories. The **reading models have not been refitted**. The estimates in the [original results](docs/results_summary.md) use the previous score. No inference about a change in eye movements follows from the language-model evaluation below.
 
-This analysis combines eye movements from **84 readers across 55 passages** with human predictability norms, SUBTLEX-US contextual diversity and an n-gram model trained on WikiText-2. It asks two separate questions. Does a model-derived score help explain the observed gaze durations? Does it also reduce prediction error on passages held out of the analysis?
+Use a fresh clone for this run. It writes processed files with the same names as the original pipeline. Reusing a working directory can mix the new predictor with cached models and predictions.
 
-[Results](docs/results_summary.md) · [Model specifications](docs/analysis_protocol.md) · [Data preparation](docs/data_cleaning_protocol.md) · [Data sources](docs/references.md)
+## What changes
 
-## What the original analysis found
+Suppose *the old* never appeared as a pair in training, but *old* did. For the next word, the trigram component now uses the distribution after *old*. If that shorter history is absent too, both unavailable components use the unigram distribution. A history that did occur still gives its unseen continuations a raw maximum likelihood estimate of zero.
 
-A higher language-model score was associated with longer first-pass gaze durations. Adding its population-average effect made very little difference to predictions on new passages.
+The same fallback is used for selecting weights on validation data, evaluating on the test split and scoring PROVO. The raw MLE baseline columns retain their original definitions.
 
-| Outcome | Observations | Estimated change per standard deviation of the model score |
-| --- | ---: | --- |
-| First-pass gaze duration | 107,197 | 1.85% longer in the Gaussian model with variable dispersion |
-| Any fixation, including a later visit | 196,980 | 12% higher odds of a fixation |
-| Total dwell time among fixated words | 128,463 | 1.68% longer |
+| WikiText-2 calculation | Original scoring rule | Shorter-history fallback |
+| --- | ---: | ---: |
+| Validation-selected weights, unigram / bigram / trigram | 0.42 / 0.48 / 0.10 | 0.42 / 0.39 / 0.19 |
+| Validation score, bits per prediction | 8.9255 | 8.8764 |
+| Test score, bits per prediction | 8.8842 | 8.8365 |
+| Two to the power of the test score | 472.51 | 457.15 |
 
-For the primary outcome, five-fold cross-validation held out 11 passages at a time. Readers also appeared in the training folds. Both models retained reader-specific slopes for the model score. The comparison isolated its **fixed effect**.
+The original score is unnormalised for missing histories. The last row is a conventional perplexity only for the normalised version. This check reuses the original test split. It is a diagnostic comparison, with no new test set.
 
-The pooled root mean squared error on the log scale was **0.411507 without that fixed effect and 0.411418 with it**. The difference was −0.000089. The passage bootstrap interval included zero. The two secondary outcomes were analysed in-sample only.
-
-### How to interpret the predictor
-
-The original [scoring script](scripts/build_interpolated_provo_model.py) used weights of 0.42, 0.48 and 0.10 for the unigram, bigram and trigram components. When the preceding pair of words never occurred in training, the trigram component contributed zero for every possible next word. The scores for that history therefore sum to 0.90. Both words can be in the vocabulary even when their combination has never occurred.
-
-This affects 829 of the 2,345 word positions in the primary sample. The table reports the original fits using the negative log of that score. Treat the predictor as a model score with this limitation. A normalised version needs new estimates and fresh cross-validation before those results can be attributed to it. [Details of the check](docs/analysis_protocol.md#missing-histories-in-the-original-score)
-
-## What the models compare
-
-The baseline includes word length and SUBTLEX-US contextual diversity (`Lg10CD`). The next model adds human orthographic and part-of-speech surprisal plus a measure of semantic association (LSA). The final model adds the language-model score. The comparisons use the same observations within each outcome.
-
-The models account for repeated observations of readers, passages and word positions. Later fits allow slopes to vary across readers. The primary analysis also examines unequal residual variance and a Student-t error distribution. The data are observational, and the associations cannot establish causation.
-
-## Reproduce the analysis
+## Reproduce the check
 
 ### Set up two neighbouring repositories
 
 Run the following from a new parent directory on Linux or macOS. The commands use separate Python environments. The companion repository supplies the tokenizer, counts and three WikiText-2 Parquet files.
 
 ```bash
-git clone https://github.com/ElahAura/human-language-processing.git
+git clone --branch normalize-missing-histories https://github.com/ElahAura/human-language-processing.git
 git clone https://github.com/ElahAura/statistical-language-model.git
 python -m venv statistical-language-model/.venv
 statistical-language-model/.venv/bin/python -m pip install -r statistical-language-model/requirements.txt
@@ -66,6 +53,7 @@ Run from the `human-language-processing` root. The first command creates a new d
 
 ```bash
 source .venv/bin/activate
+python -m unittest discover -s scripts -p test_interpolation.py
 python scripts/build_database.py
 python scripts/build_analysis_datasets.py
 python scripts/build_provo_lm_aoi_alignment.py
@@ -76,9 +64,9 @@ python scripts/integrate_provo_subtlex_frequency.py
 python scripts/audit_provo_model_readiness.py
 ```
 
-Check the `joint_core_human_measures` rows in `reports/results/provo_model_sample_size_audit.csv` against the three sample sizes above. To check for exact eight-token overlaps with the training data, run `../statistical-language-model/.venv/bin/python scripts/audit_provo_wikitext_overlap.py`.
+Check the `joint_core_human_measures` rows in `reports/results/provo_model_sample_size_audit.csv` against 107,197 gaze, 196,980 fixation and 128,463 dwell observations. To check for exact eight-token overlaps with the training data, run `../statistical-language-model/.venv/bin/python scripts/audit_provo_wikitext_overlap.py`.
 
-### Fit and compare the models
+### Pending work for this predictor
 
 The original analysis used R 4.3.3 with `lme4` 1.1-35.1 and `glmmTMB` 1.1.8. Dispersion parameters are interpreted for that version. Run the primary models in dependency order.
 
