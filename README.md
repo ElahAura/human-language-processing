@@ -1,239 +1,118 @@
-# Human Language Processing and Computational Models of Meaning
+# Predictability and eye movements in the Provo Corpus
 
-**An independent computational psycholinguistics research project**
+If two words are equally predictable in a human completion task, does a language model still tell us anything about how long readers look at them?
 
-## Project overview
+This analysis combines eye movements from **84 readers across 55 passages** with human predictability norms, SUBTLEX-US contextual diversity and an n-gram model trained on WikiText-2. It asks two separate questions. Does a model-derived score help explain the observed gaze durations? Does it also reduce prediction error on passages held out of the analysis?
 
-This project investigates the relationship between linguistic predictability, statistical language models, and human reading behaviour.
+[Results](docs/results_summary.md) · [Model specifications](docs/analysis_protocol.md) · [Data preparation](docs/data_cleaning_protocol.md) · [Data sources](docs/references.md)
 
-It examines whether human-derived lexical, morphosyntactic, and semantic predictability measures explain variation in reading behaviour, and whether surprisal from a statistical language model provides additional information.
+## What the original analysis found
 
-The investigation combines corpus processing, statistical language modelling, eye-tracking data, and mixed-effects statistical analysis.
+A higher language-model score was associated with longer first-pass gaze durations. Adding its population-average effect made very little difference to predictions on new passages.
 
-## Research question
+| Outcome | Observations | Estimated change per standard deviation of the model score |
+| --- | ---: | --- |
+| First-pass gaze duration | 107,197 | 1.85% longer in the Gaussian model with variable dispersion |
+| Any fixation, including a later visit | 196,980 | 12% higher odds of a fixation |
+| Total dwell time among fixated words | 128,463 | 1.68% longer |
 
-**To what extent do human-derived linguistic predictability measures explain human reading behaviour, and does statistical language-model surprisal provide additional explanatory and predictive information?**
+For the primary outcome, five-fold cross-validation held out 11 passages at a time. Readers also appeared in the training folds. Both models retained reader-specific slopes for the model score. The comparison isolated its **fixed effect**.
 
-The project uses the PROVO eye-tracking corpus and predictability norms to examine this question empirically.
+The pooled root mean squared error on the log scale was **0.411507 without that fixed effect and 0.411418 with it**. The difference was −0.000089. The passage bootstrap interval included zero. The two secondary outcomes were analysed in-sample only.
 
-## Data and computational methods
+### How to interpret the predictor
 
-The project brings together three main data sources:
+The original [scoring script](scripts/build_interpolated_provo_model.py) used weights of 0.42, 0.48 and 0.10 for the unigram, bigram and trigram components. When the preceding pair of words never occurred in training, the trigram component contributed zero for every possible next word. The scores for that history therefore sum to 0.90. Both words can be in the vocabulary even when their combination has never occurred.
 
-- **PROVO Corpus:** Eye-tracking observations and human predictability norms.
-- **SUBTLEX-US:** Subtitle-based lexical frequency measures.
-- **WikiText-2:** A corpus used to train an interpolated statistical n-gram language model.
+This affects 829 of the 2,345 word positions in the primary sample. The table reports the original fits using the negative log of that score. Treat the predictor as a model score with this limitation. A normalised version needs new estimates and fresh cross-validation before those results can be attributed to it. [Details of the check](docs/analysis_protocol.md#missing-histories-in-the-original-score)
 
-The language model estimates word probabilities from preceding linguistic context. Its surprisal scores are aligned with word-level observations in the PROVO corpus.
+## What the models compare
 
-The computational workflow includes:
+The baseline includes word length and SUBTLEX-US contextual diversity (`Lg10CD`). The next model adds human orthographic and part-of-speech surprisal plus a measure of semantic association (LSA). The final model adds the language-model score. The comparisons use the same observations within each outcome.
 
-1. Building a relational SQLite database from the source corpus.
-2. Auditing source identifiers, word-token alignment, and data quality.
-3. Integrating human-derived predictability measures and lexical frequency.
-4. Training and evaluating an interpolated statistical language model.
-5. Aligning language-model surprisal with PROVO word-level observations.
-6. Constructing outcome-specific analysis datasets.
-7. Fitting and comparing mixed-effects models.
-8. Evaluating the primary outcome using passage-grouped cross-validation.
+The models account for repeated observations of readers, passages and word positions. Later fits allow slopes to vary across readers. The primary analysis also examines unequal residual variance and a Student-t error distribution. The data are observational, and the associations cannot establish causation.
 
-## Reading outcomes
+## Reproduce the analysis
 
-Three distinct aspects of reading behaviour are investigated:
+### Set up two neighbouring repositories
 
-| Outcome | Operational definition |
-|---|---|
-| First-pass gaze duration | Duration of the first-pass gaze on a word |
-| Any fixation | Whether a word received at least one fixation during reading |
-| Positive total dwell time | Total dwell time for words that received at least one fixation |
-
-These outcomes capture different aspects of reading and are analysed separately.
-
-## Statistical modelling
-
-The main model sequence progressively introduces additional linguistic information:
-
-- **M0 — Baseline:** Word length and SUBTLEX-US frequency.
-- **M1 — Human-derived predictors:** Adds human orthographic surprisal, POS surprisal, and LSA contextual association.
-- **M2 — Language-model predictor:** Adds interpolated statistical language-model surprisal.
-
-Mixed-effects models account for variation across participants, passages, and word-level areas of interest. Participant-specific random slopes are used to accommodate individual differences in predictor effects.
-
-The primary gaze-duration analysis also includes dispersion modelling and a Student-t sensitivity analysis.
-
-## Main findings
-
-Language-model surprisal showed a positive conditional association with all three reading outcomes.
-
-| Outcome | Main language-model surprisal result |
-|---|---|
-| First-pass gaze duration | Approximately 1.85% longer gaze duration per standard-deviation increase in surprisal |
-| Any fixation | Approximately 12% higher odds of receiving a fixation per standard-deviation increase |
-| Positive total dwell time | Approximately 1.68% longer dwell time per standard-deviation increase, conditional on fixation |
-
-The primary result was robust across the Gaussian and Student-t model specifications examined.
-
-However, statistical significance did not translate into a meaningful predictive improvement in the primary cross-validation analysis.
-
-In five-fold passage-grouped cross-validation, adding the fixed language-model surprisal effect improved pooled RMSE by approximately 0.022% and MAE by approximately 0.017%. Bootstrap confidence intervals included zero.
-
-This distinction is important: the language model captured information conditionally associated with reading behaviour, but the analysis did not establish a reliable practical improvement in prediction on unseen passages.
-
-## Generalisation and limitations
-
-The primary cross-validation design holds out passages and their associated word-level AOIs while retaining readers represented in the training data. It therefore evaluates generalisation to unseen passages for known readers, not generalisation to entirely unseen readers.
-
-The secondary fixation and positive-dwell analyses provide complementary evidence, but equivalent cross-validation was not conducted for these outcomes.
-
-The project uses observational data. Its results support conditional associations rather than causal conclusions. Residual heteroscedasticity also remains a limitation in the positive total-dwell analysis.
-
-## Repository structure
-
-```text
-human-language-processing/
-├── docs/
-│   ├── analysis_protocol.md
-│   ├── data_cleaning_protocol.md
-│   ├── references.md
-│   └── results_summary.md
-├── scripts/
-│   ├── project_paths.py
-│   ├── build_database.py
-│   ├── build_analysis_datasets.py
-│   ├── build_provo_lm_aoi_alignment.py
-│   ├── build_interpolated_provo_model.py
-│   ├── integrate_provo_aoi_surprisal_v2.py
-│   ├── integrate_provo_subtlex_frequency.py
-│   ├── prepare_secondary_outcomes.R
-│   └── archive/
-│       └── integrate_provo_aoi_surprisal_legacy.py
-├── data/
-│   ├── raw/          # Excluded from version control
-│   └── processed/    # Excluded from version control
-├── database/         # Local SQLite database; excluded
-├── reports/
-│   ├── figures/      # Generated; excluded
-│   └── results/      # Generated; excluded
-├── src/
-│   └── analysis/
-├── requirements.txt
-└── README.md
-
-
-## Reproducibility
-
-### Repository dependencies
-
-This project uses a companion repository:
-
-- [ElahAura/statistical-language-model](https://github.com/ElahAura/statistical-language-model)
-- Reference commit inspected during documentation: `def76feca2b81b08633bbf0ca7f08de2898c5b60`
-- Branch: `main`
-
-The companion repository supplies the tokenizer, vocabulary construction, n-gram counting, and language-model implementation.
-
-### Repository configuration
-
-By default, place both repositories in the same parent directory:
-
-```text
-parent-directory/
-├── human-language-processing/
-└── statistical-language-model/
-```
-
-The active scripts use `scripts/project_paths.py` to locate both repositories.
-
-For a different directory layout, set the environment variable:
+Run the following from a new parent directory on Linux or macOS. The commands use separate Python environments. The companion repository supplies the tokenizer, counts and three WikiText-2 Parquet files.
 
 ```bash
-export STATISTICAL_LANGUAGE_MODEL_ROOT="/path/to/statistical-language-model"
-```
-
-### Python environments
-
-The projects use separate Python environments.
-
-**Human language processing:**
-
-```bash
+git clone https://github.com/ElahAura/human-language-processing.git
+git clone https://github.com/ElahAura/statistical-language-model.git
+python -m venv statistical-language-model/.venv
+statistical-language-model/.venv/bin/python -m pip install -r statistical-language-model/requirements.txt
 cd human-language-processing
 python -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
+.venv/bin/python -m pip install -r requirements.txt
 ```
 
-**Statistical language model:**
+The original experiments used [this revision of the companion code](https://github.com/ElahAura/statistical-language-model/tree/def76feca2b81b08633bbf0ca7f08de2898c5b60). For a different directory layout, set `STATISTICAL_LANGUAGE_MODEL_ROOT` and adjust the companion Python path below.
+
+### Obtain the source data
+
+Download the two CSVs from the [Provo Corpus](https://osf.io/sjefs/) and extract the 74,286-word text file from [SUBTLEX-US](https://www.ugent.be/pp/experimentele-psychologie/en/research/documents/subtlexus/overview.htm). Place the files at these paths relative to this repository.
+
+```text
+data/raw/provo/Provo_Corpus-Eyetracking_Data.csv
+data/raw/provo/Provo_Corpus-Predictability_Norms.csv
+data/raw/external/subtlex_us/SUBTLEXus74286wordstextversion.txt
+```
+
+### Prepare and check the data
+
+Run from the `human-language-processing` root. The first command creates a new database. It stops if a database already exists.
 
 ```bash
-cd statistical-language-model
-python -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements.txt
+python scripts/build_database.py
+python scripts/build_analysis_datasets.py
+python scripts/build_provo_lm_aoi_alignment.py
+../statistical-language-model/.venv/bin/python scripts/build_interpolated_provo_model.py
+python scripts/integrate_provo_aoi_surprisal_v2.py
+python scripts/enrich_provo_subtlex_frequency.py
+python scripts/integrate_provo_subtlex_frequency.py
+python scripts/audit_provo_model_readiness.py
 ```
 
-The interpolated language-model workflow requires the companion environment because it uses PyArrow to read WikiText-2 Parquet files.
+Check the `joint_core_human_measures` rows in `reports/results/provo_model_sample_size_audit.csv` against the three sample sizes above. To check for exact eight-token overlaps with the training data, run `../statistical-language-model/.venv/bin/python scripts/audit_provo_wikitext_overlap.py`.
 
-From the human-language-processing repository root:
+### Fit and compare the models
+
+The original analysis used R 4.3.3 with `lme4` 1.1-35.1 and `glmmTMB` 1.1.8. Dispersion parameters are interpreted for that version. Run the primary models in dependency order.
 
 ```bash
-cd ../statistical-language-model
-.venv/bin/python ../human-language-processing/scripts/build_interpolated_provo_model.py
+Rscript scripts/fit_primary_gaze_M0.R
+Rscript scripts/fit_primary_gaze_M1.R
+Rscript scripts/fit_primary_gaze_M2.R
+Rscript scripts/diagnose_primary_gaze_random_slopes.R
+Rscript scripts/validate_glmmtmb_M2.R
+Rscript scripts/fit_primary_gaze_dispersion.R
+Rscript scripts/compare_primary_gaze_LM_increment.R
+Rscript scripts/compare_primary_gaze_student_t.R
 ```
 
-### R environment
+The original cross-validation run was interrupted and resumed in parts. The assembled predictions were audited for 107,197 distinct participant–passage–word records. Keep item identifiers as strings. For a fresh run, start with an empty output directory so that saved fits or predictions from a different run cannot be reused.
 
-The reported mixed-effects analyses used:
+```bash
+Rscript scripts/crossvalidate_primary_gaze_student_t.R
+Rscript scripts/audit_cv_predictions.R
+python scripts/summarize_cv_paired_comparison.py
+python scripts/summarize_cv_stratified_bootstrap.py
+```
 
-- R 4.3.3
-- `lme4` 1.1-35.1
-- `glmmTMB` 1.1.8
+For the secondary outcomes, use the same processed predictors.
 
-The dispersion-model interpretation is specific to `glmmTMB` 1.1.8.
+```bash
+Rscript scripts/prepare_secondary_outcomes.R
+Rscript scripts/fit_secondary_fixation_probability.R
+Rscript scripts/fit_secondary_fixation_random_slopes.R
+Rscript scripts/compare_secondary_fixation_random_slopes.R
+Rscript scripts/fit_secondary_positive_total_dwell.R
+Rscript scripts/fit_secondary_dwell_random_slopes.R
+Rscript scripts/fit_secondary_dwell_dispersion.R
+Rscript scripts/compare_secondary_dwell_lm_effect.R
+```
 
-### Required datasets
-
-The following data are not included in version control:
-
-- PROVO source CSV files under `data/raw/provo/`.
-- SUBTLEX-US frequency data under `data/raw/external/subtlex_us/`.
-- WikiText-2 training, validation, and test files under the companion repository's `data/raw/wikitext-2/`.
-
-See [`docs/references.md`](docs/references.md) for publication details and dataset links.
-
-### Main processing sequence
-
-1. `build_database.py` — construct the PROVO SQLite database.
-2. `build_analysis_datasets.py` — construct outcome-specific candidate datasets.
-3. `build_provo_lm_aoi_alignment.py` — align PROVO AOIs with language-model tokens.
-4. `build_interpolated_provo_model.py` — tune interpolation weights using WikiText-2 and score PROVO.
-5. `integrate_provo_aoi_surprisal_v2.py` — integrate language-model surprisal.
-6. `enrich_provo_subtlex_frequency.py` — match SUBTLEX-US frequencies to LM tokens.
-7. `integrate_provo_subtlex_frequency.py` — integrate lexical frequency into candidate datasets.
-8. `audit_provo_model_readiness.py` — audit model eligibility and sample sizes.
-9. `prepare_secondary_outcomes.R` — construct the secondary-outcome analysis datasets.
-
-The primary gaze models are fitted using the M0, M1, and M2 scripts. Subsequent scripts perform random-slope modelling, dispersion analysis, sensitivity testing, matched comparisons, and cross-validation.
-
-Separate scripts handle the secondary fixation and positive-dwell analyses.
-
-### Cross-validation
-
-The primary analysis uses five passage-grouped folds to evaluate prediction on unseen passages and AOIs for readers represented in the training data. It does not test generalisation to entirely unseen readers.
-
-The combined prediction file contains 107,197 observations and 107,197 unique participant-passage-AOI identifiers. AOI identifiers must be preserved as character strings rather than converted to numeric values.
-
-The original cross-validation driver was interrupted. The five-fold predictions were subsequently assembled, audited, and used in the reported bootstrap comparisons.
-
-### Data and generated outputs
-
-Raw source data, processed datasets, the local SQLite database, and generated model objects are excluded from version control.
-
-The repository contains the preparation and analysis scripts and documentation, but not all data and generated outputs needed for a self-contained reproduction.
-
-## Project documentation
-
-- [Data cleaning and analysis-set protocol](docs/data_cleaning_protocol.md)
-- [Statistical analysis protocol](docs/analysis_protocol.md)
-- [Detailed numerical results](docs/results_summary.md)
-- [References and dataset sources](docs/references.md)
+The PROVO and SUBTLEX-US source files, processed records, database, R objects and prediction files stay local. The [results summary](docs/results_summary.md) records the original numerical estimates and their limitations.

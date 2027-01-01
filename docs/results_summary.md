@@ -2,7 +2,7 @@
 
 **Project:** Human Language Processing and Computational Models of Meaning: A Data-Driven Investigation
 
-**Status:** Summary of completed analyses. Numerical results are reported from the fitted models and validation analyses.
+**Scope of these estimates.** All coefficients, model comparisons and prediction errors below refer to the original scoring procedure. For a two-word context absent from training, that procedure assigns total probability mass of 0.90. Throughout this summary, “language-model surprisal” refers to the negative log of the original score. The [methodological note](analysis_protocol.md#missing-histories-in-the-original-score) explains the consequence for interpretation. These estimates have not been recomputed with a normalised predictor.
 
 ## 1. Scope and interpretation
 

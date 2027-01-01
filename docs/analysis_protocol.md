@@ -65,11 +65,19 @@ The LSA context score is a semantic association measure, not a probability or su
 
 Inflectional predictability and LSA response-match scores were also examined in the data-coverage and sample-readiness work. They are not included in the six-predictor core model specification described below. The response-match measure has more restricted coverage and is relevant only to analyses using the appropriate content-word observations. Inflectional missingness is not treated as zero.
 
-### 3.3 Statistical language-model surprisal
+### 3.3 Statistical language-model score
 
 A statistical n-gram language model was trained on WikiText-2. An interpolated model was selected using validation data and then used to score PROVO word tokens.
 
 The resulting target-word surprisal measure, `Interpolated_AOI_Surprisal_Bits`, is evaluated as an additional predictor alongside the human-derived measures.
+
+#### Missing histories in the original score
+
+The original analysis uses a weighted sum of unigram, bigram and trigram estimates. The weights, selected on WikiText-2 validation data, are 0.42, 0.48 and 0.10. When a two-word history is absent from training, the trigram denominator is zero. The [scorer](../scripts/build_interpolated_provo_model.py) assigns zero to that component for every continuation. The remaining components sum to 0.90 across the prediction vocabulary, including the end marker. This differs from a known history with an unseen continuation, where a zero estimate for that particular continuation is valid.
+
+To check the scope of the issue, map tokens through the training vocabulary, reset the two start markers at each passage boundary and look up each preceding pair in the training trigram context counts. There are 903 such missing histories among 2,741 PROVO tokens. Restricting the check to single-token regions and the complete first-pass sample leaves 829 of 2,345 word positions, or 36,389 of 107,197 observations. Removing individual unknown words does not remove all unseen combinations.
+
+The name `Interpolated_AOI_Surprisal_Bits` is retained for reproducibility. Here and in the original results, it denotes the negative base-2 logarithm of the original score. A normalised alternative can use the bigram distribution when a two-word history is missing and the unigram distribution if the shorter history is missing too. This requires tuning the weights again on validation data, recomputing predictors and refitting the reading models.
 
 Target-word and context OOV cases are excluded from the clean language-model analysis samples. This avoids treating unknown-token substitutions as ordinary language-model predictions.
 

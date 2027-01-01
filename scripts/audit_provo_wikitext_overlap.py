@@ -2,7 +2,7 @@
 """Audit exact contiguous lexical overlap between PROVO passages and WikiText-2 train.
 
 This is a corpus-overlap diagnostic, not proof of semantic independence. It uses
-exactly the tokenizer from the user's statistical-language-model repository.
+the same tokenizer as the companion statistical-language-model repository.
 The script does not modify any source file or database.
 """
 
